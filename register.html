@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Đăng ký - Shop Hoa</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: sans-serif; background: #f8f8fa; margin: 0; padding: 0; }
+    .register-container {
+      max-width: 350px; margin: 80px auto; background: white; padding: 20px;
+      border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    h2 { text-align: center; color: #d64b7b; }
+    input {
+      width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 5px;
+    }
+    button {
+      width: 100%; padding: 10px; background: #28a745; color: white; border: none;
+      border-radius: 5px; cursor: pointer;
+    }
+    button:hover { background: #218838; }
+    .link { text-align: center; margin-top: 10px; }
+    a { color: #d64b7b; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<div class="register-container">
+  <h2>Đăng ký</h2>
+  <input type="text" id="username" placeholder="Tên đăng nhập">
+  <input type="password" id="password" placeholder="Mật khẩu">
+  <input type="password" id="confirmPassword" placeholder="Nhập lại mật khẩu">
+  <button onclick="register()">Đăng ký</button>
+  <div class="link">
+    <a href="login.html">Đã có tài khoản? Đăng nhập</a>
+  </div>
+</div>
+
+<script>
+  async function register() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+    const confirmPassword = document.getElementById('confirmPassword').value.trim();
+
+    if (!username || !password || !confirmPassword) {
+      alert("Vui lòng nhập đầy đủ thông tin!");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      alert("Mật khẩu nhập lại không khớp!");
+      return;
+    }
+
+    try {
+      const res = await fetch('http://localhost:3000/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        alert("Đăng ký thành công! Mời bạn đăng nhập.");
+        window.location.href = 'login.html';
+      } else {
+        alert(data.error || "Đăng ký thất bại!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối server!");
+    }
+  }
+</script>
+
+</body>
+</html>

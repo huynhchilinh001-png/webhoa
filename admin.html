@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Quản trị sản phẩm - Shop Hoa</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: sans-serif; background: #f8f8fa; margin: 0; padding: 0; }
+    header { background: #d64b7b; padding: 15px; color: white; text-align: center; }
+    .container { max-width: 800px; margin: auto; padding: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+    th { background-color: #f4f4f4; }
+    button { padding: 5px 10px; border: none; border-radius: 4px; cursor: pointer; }
+    .btn-delete { background-color: red; color: white; }
+    .btn-add { background-color: #28a745; color: white; }
+    input { padding: 5px; margin: 5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Quản trị sản phẩm</h1>
+  </header>
+
+  <div class="container">
+    <h2>Thêm sản phẩm mới</h2>
+    <input type="text" id="name" placeholder="Tên sản phẩm">
+    <input type="number" id="price" placeholder="Giá">
+    <input type="text" id="image" placeholder="URL hình ảnh">
+    <button class="btn-add" onclick="addProduct()">Thêm</button>
+
+    <h2>Danh sách sản phẩm</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tên</th>
+          <th>Giá</th>
+          <th>Hình ảnh</th>
+          <th>Hành động</th>
+        </tr>
+      </thead>
+      <tbody id="productTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+const API_URL = 'http://localhost:3000/products';
+const token = localStorage.getItem('token');
+const role = localStorage.getItem('role');
+
+if (!token || role !== 'admin') {
+  alert('Bạn cần đăng nhập với quyền admin!');
+  window.location.href = 'login.html';
+}
+
+async function loadProducts() {
+  const res = await fetch(API_URL);
+  const products = await res.json();
+  const table = document.getElementById('productTable');
+  table.innerHTML = products.map(p => `
+    <tr>
+      <td>${p.id}</td>
+      <td>${p.name}</td>
+      <td>${Number(p.price).toLocaleString()}₫</td>
+      <td><img src="${p.image}" width="50"></td>
+      <td><button class="btn-delete" onclick="deleteProduct(${p.id})">Xóa</button></td>
+    </tr>
+  `).join('');
+}
+
+async function addProduct() {
+  const name = document.getElementById('name').value.trim();
+  const price = parseFloat(document.getElementById('price').value.trim());
+  const image = document.getElementById('image').value.trim();
+
+  if (!name || isNaN(price) || !image) {
+    alert('Vui lòng nhập đầy đủ thông tin và giá hợp lệ!');
+    return;
+  }
+
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + token
+    },
+    body: JSON.stringify({ name, price, image })
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    alert('Lỗi: ' + (data.error || 'Không thể thêm sản phẩm'));
+    return;
+  }
+
+  document.getElementById('name').value = '';
+  document.getElementById('price').value = '';
+  document.getElementById('image').value = '';
+  loadProducts();
+}
+
+async function deleteProduct(id) {
+  if (confirm('Bạn có chắc muốn xóa sản phẩm này?')) {
+    await fetch(`${API_URL}/${id}`, { 
+      method: 'DELETE',
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    loadProducts();
+  }
+}
+
+loadProducts();
+</script>
+
+</body>
+</html>

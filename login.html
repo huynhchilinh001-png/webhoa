@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Đăng nhập - Shop Hoa</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: sans-serif; background: #f8f8fa; margin: 0; padding: 0; }
+    .login-container {
+      max-width: 350px; margin: 80px auto; background: white; padding: 20px;
+      border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    h2 { text-align: center; color: #d64b7b; }
+    input {
+      width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 5px;
+    }
+    button {
+      width: 100%; padding: 10px; background: #d64b7b; color: white; border: none;
+      border-radius: 5px; cursor: pointer;
+    }
+    button:hover { background: #c13e6c; }
+    .link { text-align: center; margin-top: 10px; }
+    a { color: #d64b7b; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+<div class="login-container">
+  <h2>Đăng nhập</h2>
+  <input type="text" id="username" placeholder="Tên đăng nhập">
+  <input type="password" id="password" placeholder="Mật khẩu">
+  <button onclick="login()">Đăng nhập</button>
+  <div class="link">
+    <a href="register.html">Chưa có tài khoản? Đăng ký</a>
+  </div>
+</div>
+
+<script>
+  async function login() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value.trim();
+
+    if (!username || !password) {
+      alert("Vui lòng nhập đầy đủ thông tin!");
+      return;
+    }
+
+    try {
+      const res = await fetch('http://localhost:3000/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        // Lưu token và role vào localStorage
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('role', data.role);
+        localStorage.setItem('username', username);
+
+        alert("Đăng nhập thành công!");
+
+        // Điều hướng theo quyền
+        if (data.role === 'admin') {
+          window.location.href = 'admin.html';
+        } else {
+          window.location.href = 'index.html';
+        }
+      } else {
+        alert(data.error || "Đăng nhập thất bại!");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Không thể kết nối server!");
+    }
+  }
+</script>
+
+</body>
+</html>

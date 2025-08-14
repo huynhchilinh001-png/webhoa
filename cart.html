@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Giỏ hàng - Shop Hoa</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: sans-serif; margin: 0; padding: 0; background: #fdfdfd; }
+    header { background: #d64b7b; padding: 10px 20px; color: white; }
+    nav { display: flex; justify-content: space-between; align-items: center; }
+    nav a { color: white; text-decoration: none; margin: 0 10px; }
+    main { padding: 20px; max-width: 1000px; margin: 0 auto; }
+    table { width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+    th { background: #f5f5f5; }
+    button { padding: 6px 10px; background: #d64b7b; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    button:hover { background: #b03a63; }
+    .qty-btn { padding: 2px 8px; margin: 0 3px; }
+    .actions { display:flex; gap:8px; justify-content:center; margin-top:12px; }
+    .btn-clear { background:#777; }
+    .btn-pay { background:#28a745; }
+    .muted { color:#666; font-size:14px; }
+    footer { background: #f0f0f0; text-align: center; padding: 15px; margin-top: 20px; }
+    #shippingInfo { display:none; background:#fff; padding:15px; margin-top:15px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.2); max-width:500px }
+    #shippingInfo input, #shippingInfo textarea { width:100%; padding:8px; margin:6px 0 }
+    @media (max-width:720px) {
+      table, thead, tbody, th, td, tr { display:block; }
+      th{ display:none; }
+      td{ border:none; padding:8px; }
+      tr{ margin-bottom:12px; background:white; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.04); }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <nav>
+    <div>
+      <a href="index.html"><b>🏵 Shop Hoa</b></a>
+      <a href="cart.html">Giỏ hàng</a>
+    </div>
+    <span id="userStatus"></span>
+  </nav>
+</header>
+
+<main>
+  <h1>Giỏ hàng của bạn 🛒</h1>
+
+  <table id="cartTable" aria-live="polite">
+    <thead>
+      <tr>
+        <th>Ảnh</th>
+        <th>Sản phẩm</th>
+        <th>Giá</th>
+        <th>Số lượng</th>
+        <th>Thành tiền</th>
+        <th>Hành động</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+    <div class="muted" id="summaryText">Tổng: 0₫</div>
+    <div class="actions">
+      <button class="btn-clear" onclick="clearCart()">Xóa toàn bộ</button>
+      <button class="btn-pay" onclick="showShippingForm()">Thanh toán</button>
+    </div>
+  </div>
+
+  <!-- Form thông tin giao hàng -->
+  <div id="shippingInfo">
+    <h3>Thông tin giao hàng</h3>
+    <input type="text" id="fullname" placeholder="Họ và tên">
+    <input type="text" id="phone" placeholder="Số điện thoại">
+    <textarea id="address" placeholder="Địa chỉ giao hàng"></textarea>
+    <textarea id="note" placeholder="Ghi chú (nếu có)"></textarea>
+    <button onclick="confirmCheckout()" style="background:#28a745; color:#fff; padding:10px 15px; border:none; border-radius:5px; cursor:pointer">Xác nhận thanh toán</button>
+  </div>
+</main>
+
+<footer>
+  &copy; 2025 Shop Hoa Online. All rights reserved.
+</footer>
+
+<script>
+  const API_BASE = 'http://localhost:3000';
+  const token = localStorage.getItem('token');
+  const username = localStorage.getItem('username');
+  const role = localStorage.getItem('role');
+
+  const userStatusEl = document.getElementById('userStatus');
+  if (username) {
+    userStatusEl.innerHTML = `Xin chào, <b>${username}</b> | <a href="#" onclick="logout()" style="color:#fff">Đăng xuất</a>`;
+  } else {
+    userStatusEl.innerHTML = `<a href="login.html" style="color:#fff">Đăng nhập</a> | <a href="register.html" style="color:#fff">Đăng ký</a>`;
+  }
+
+  function logout() {
+    localStorage.clear();
+    location.href = 'index.html';
+  }
+
+  function getCart() {
+    return JSON.parse(localStorage.getItem('cart')) || [];
+  }
+
+  function saveCart(cart) {
+    localStorage.setItem('cart', JSON.stringify(cart));
+  }
+
+  function renderCart() {
+    const cart = getCart();
+    const tbody = document.querySelector('#cartTable tbody');
+    tbody.innerHTML = '';
+    if (cart.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6">Giỏ hàng trống</td></tr>';
+      document.getElementById('summaryText').innerText = 'Tổng: 0₫';
+      return;
+    }
+
+    let total = 0;
+    cart.forEach((item, idx) => {
+      const itemTotal = item.price * item.quantity;
+      total += itemTotal;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="width:80px"><img src="${escapeHtml(item.image||'')}" alt="${escapeHtml(item.name)}" style="width:70px;height:70px;object-fit:cover;border-radius:6px"></td>
+        <td style="text-align:left">${escapeHtml(item.name)}</td>
+        <td>${Number(item.price).toLocaleString('vi-VN')}₫</td>
+        <td>
+          <button class="qty-btn" onclick="changeQty(${idx}, -1)">-</button>
+          ${item.quantity}
+          <button class="qty-btn" onclick="changeQty(${idx}, 1)">+</button>
+        </td>
+        <td>${Number(itemTotal).toLocaleString('vi-VN')}₫</td>
+        <td><button onclick="removeItem(${idx})">Xóa</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('summaryText').innerText = 'Tổng: ' + Number(total).toLocaleString('vi-VN') + '₫';
+  }
+
+  function changeQty(idx, delta) {
+    const cart = getCart();
+    if (!cart[idx]) return;
+    cart[idx].quantity += delta;
+    if (cart[idx].quantity < 1) cart.splice(idx, 1);
+    saveCart(cart);
+    renderCart();
+  }
+
+  function removeItem(idx) {
+    const cart = getCart();
+    if (!cart[idx]) return;
+    cart.splice(idx, 1);
+    saveCart(cart);
+    renderCart();
+  }
+
+  function clearCart() {
+    if (!confirm('Xóa toàn bộ giỏ hàng?')) return;
+    localStorage.removeItem('cart');
+    renderCart();
+  }
+
+  function escapeHtml(s) {
+    if (!s) return '';
+    return String(s)
+      .replaceAll('&','&amp;')
+      .replaceAll('<','&lt;')
+      .replaceAll('>','&gt;')
+      .replaceAll('"','&quot;')
+      .replaceAll("'",'&#039;');
+  }
+
+  function showShippingForm() {
+    if (!token || role !== 'user') {
+      alert('Vui lòng đăng nhập bằng tài khoản user trước khi thanh toán!');
+      window.location.href = 'login.html';
+      return;
+    }
+    if (!getCart().length) {
+      alert('Giỏ hàng trống!');
+      return;
+    }
+    document.getElementById('shippingInfo').style.display = 'block';
+  }
+
+  async function confirmCheckout() {
+    const fullname = document.getElementById('fullname').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const address = document.getElementById('address').value.trim();
+    const note = document.getElementById('note').value.trim();
+
+    if (!fullname || !phone || !address) {
+      alert('Vui lòng nhập đầy đủ thông tin giao hàng!');
+      return;
+    }
+
+    const cart = getCart();
+
+    try {
+      const res = await fetch(`${API_BASE}/checkout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + token
+        },
+        body: JSON.stringify({ cart, fullname, phone, address, note })
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        alert('Thanh toán thành công! Mã đơn hàng: ' + data.orderId);
+        localStorage.removeItem('cart');
+        renderCart();
+        document.getElementById('shippingInfo').style.display = 'none';
+      } else {
+        alert(data.error || 'Lỗi tạo đơn hàng');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Không thể kết nối tới server');
+    }
+  }
+
+  renderCart();
+</script>
+</body>
+</html>
